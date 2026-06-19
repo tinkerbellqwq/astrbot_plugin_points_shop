@@ -1,0 +1,26 @@
+{
+  "sign_reward": {
+    "description": "每日签到奖励积分",
+    "type": "int",
+    "default": 10,
+    "hint": "用户每天签到可获得的积分数量"
+  },
+  "invite_reward": {
+    "description": "邀请入群奖励积分",
+    "type": "int",
+    "default": 50,
+    "hint": "成功邀请好友入群后，邀请人获得的积分数量"
+  },
+  "leaderboard_limit": {
+    "description": "排行榜显示人数",
+    "type": "int",
+    "default": 10,
+    "hint": "积分排行/签到排行/邀请排行显示的最大人数"
+  },
+  "allow_negative_points": {
+    "description": "允许积分扣为负数",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后管理员扣积分可以扣到负数；关闭时积分不足会拒绝操作"
+  }
+}
