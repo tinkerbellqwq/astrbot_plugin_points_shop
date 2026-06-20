@@ -64,9 +64,18 @@ class PointsDB:
                     purchased_at TEXT
                 );
 
+                CREATE TABLE IF NOT EXISTS invited_records (
+                    user_id TEXT NOT NULL,
+                    group_id TEXT NOT NULL,
+                    invited_by TEXT NOT NULL,
+                    invited_at TEXT,
+                    PRIMARY KEY (user_id, group_id)
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_users_group ON users(group_id);
                 CREATE INDEX IF NOT EXISTS idx_shop_group ON shop_items(group_id);
                 CREATE INDEX IF NOT EXISTS idx_purchase_user ON purchase_history(user_id, group_id);
+                CREATE INDEX IF NOT EXISTS idx_invited_user ON invited_records(user_id, group_id);
             """)
             conn.commit()
             logger.info("[积分商城] 数据库初始化完成")
@@ -155,10 +164,32 @@ class PointsDB:
         finally:
             conn.close()
 
-    def add_invite_count(self, user_id: str, group_id: str, reward: int) -> int:
-        """增加邀请计数和积分，返回新的积分余额"""
+    def add_invite_count(
+        self, user_id: str, group_id: str, reward: int, invited_user_id: str = ""
+    ) -> dict:
+        """增加邀请计数和积分。
+
+        当传入 invited_user_id 时，会检查该用户是否已在当前群被邀请过。
+        已邀请过则不再发放奖励。
+
+        返回: {"success": bool, "new_points": int, "duplicate": bool}
+        """
         conn = self._get_conn()
         try:
+            # 查重：该用户是否已被邀请过
+            if invited_user_id:
+                existing = conn.execute(
+                    "SELECT 1 FROM invited_records WHERE user_id = ? AND group_id = ?",
+                    (invited_user_id, group_id),
+                ).fetchone()
+                if existing:
+                    user = self.get_or_create_user(user_id, group_id)
+                    return {
+                        "success": False,
+                        "duplicate": True,
+                        "new_points": user["points"],
+                    }
+
             user = self.get_or_create_user(user_id, group_id)
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             new_points = user["points"] + reward
@@ -166,10 +197,18 @@ class PointsDB:
             conn.execute(
                 """UPDATE users SET points = ?, invite_count = ?, updated_at = ?
                    WHERE user_id = ? AND group_id = ?""",
-                (new_points, new_count, now, user_id, group_id)
+                (new_points, new_count, now, user_id, group_id),
             )
+
+            if invited_user_id:
+                conn.execute(
+                    """INSERT INTO invited_records (user_id, group_id, invited_by, invited_at)
+                       VALUES (?, ?, ?, ?)""",
+                    (invited_user_id, group_id, user_id, now),
+                )
+
             conn.commit()
-            return new_points
+            return {"success": True, "new_points": new_points, "duplicate": False}
         finally:
             conn.close()
 

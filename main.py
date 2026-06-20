@@ -108,8 +108,13 @@ class PointsShopPlugin(Star):
         if not operator_id or not group_id:
             return
 
-        new_points = self.db.add_invite_count(operator_id, group_id, self.invite_reward)
-        logger.info(f"[积分商城] {operator_id} 邀请 {user_id} 入群，+{self.invite_reward} 积分，当前 {new_points}")
+        new_points = self.db.add_invite_count(operator_id, group_id, self.invite_reward, invited_user_id=user_id)
+        if not new_points["success"]:
+            if new_points.get("duplicate"):
+                logger.info(f"[积分商城] {user_id} 已被邀请过，跳过奖励")
+            return
+
+        logger.info(f"[积分商城] {operator_id} 邀请 {user_id} 入群，+{self.invite_reward} 积分，当前 {new_points['new_points']}")
 
         yield event.chain_result([
             Comp.At(qq=operator_id),

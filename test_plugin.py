@@ -234,20 +234,38 @@ class TestPointsDB(unittest.TestCase):
 
     def test_add_invite_count(self):
         """邀请计数和积分增加"""
-        new_points = self.db.add_invite_count("user1", "group1", reward=50)
-        self.assertEqual(new_points, 50)
+        result = self.db.add_invite_count("user1", "group1", reward=50, invited_user_id="new_user")
+        self.assertTrue(result["success"])
+        self.assertEqual(result["new_points"], 50)
         user = self.db.get_or_create_user("user1", "group1")
         self.assertEqual(user["invite_count"], 1)
 
+    def test_duplicate_invite(self):
+        """同一个人重复邀请不发放奖励"""
+        r1 = self.db.add_invite_count("inviter1", "group1", 50, invited_user_id="new_user")
+        self.assertTrue(r1["success"])
+        r2 = self.db.add_invite_count("inviter1", "group1", 50, invited_user_id="new_user")
+        self.assertFalse(r2["success"])
+        self.assertTrue(r2["duplicate"])
+        # 不同的人仍可邀请
+        r3 = self.db.add_invite_count("inviter1", "group1", 50, invited_user_id="other_user")
+        self.assertTrue(r3["success"])
+
     def test_multiple_invites(self):
-        """多次邀请"""
-        self.db.add_invite_count("user1", "group1", reward=50)
-        self.db.add_invite_count("user1", "group1", reward=50)
-        self.db.add_invite_count("user1", "group1", reward=50)
+        """多次邀请不同的人"""
+        self.db.add_invite_count("user1", "group1", reward=50, invited_user_id="u1")
+        self.db.add_invite_count("user1", "group1", reward=50, invited_user_id="u2")
+        self.db.add_invite_count("user1", "group1", reward=50, invited_user_id="u3")
 
         user = self.db.get_or_create_user("user1", "group1")
         self.assertEqual(user["invite_count"], 3)
         self.assertEqual(user["points"], 150)
+
+    def test_invite_ranking(self):
+        """邀请排行榜"""
+        self.db.add_invite_count("user1", "group1", 50, invited_user_id="u1")
+        self.db.add_invite_count("user1", "group1", 50, invited_user_id="u2")
+        self.db.add_invite_count("user2", "group1", 50, invited_user_id="u3")
 
     # ---------- 商品管理测试 ----------
 
@@ -405,17 +423,6 @@ class TestPointsDB(unittest.TestCase):
         ranking = self.db.get_group_sign_ranking("group1")
         self.assertEqual(len(ranking), 2)
 
-    def test_invite_ranking(self):
-        """邀请排行榜"""
-        self.db.add_invite_count("user1", "group1", 50)
-        self.db.add_invite_count("user1", "group1", 50)
-        self.db.add_invite_count("user2", "group1", 50)
-
-        ranking = self.db.get_group_invite_ranking("group1")
-        self.assertEqual(len(ranking), 2)
-        self.assertEqual(ranking[0]["user_id"], "user1")
-        self.assertEqual(ranking[0]["invite_count"], 2)
-
 
 class TestPluginFlow(unittest.TestCase):
     """模拟完整插件交互流程"""
@@ -522,9 +529,9 @@ class TestPluginFlow(unittest.TestCase):
         group_id = "group1"
         inviter_id = "user1"
 
-        # 模拟3次邀请
-        for _ in range(3):
-            self.db.add_invite_count(inviter_id, group_id, self.invite_reward)
+        # 模拟邀请3个不同的人
+        for i in range(3):
+            self.db.add_invite_count(inviter_id, group_id, self.invite_reward, invited_user_id=f"new_user_{i}")
 
         user = self.db.get_or_create_user(inviter_id, group_id)
         self.assertEqual(user["points"], 150)

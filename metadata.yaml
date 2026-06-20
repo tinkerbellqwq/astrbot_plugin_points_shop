@@ -3,4 +3,4 @@ display_name: 积分商城
 description: 群聊积分系统 - 签到/邀请奖励/商品买卖/排行榜，SQLite 存储，支持 @指令
 author: 一只大叮当
 repo: https://github.com/AstrBotDevs/AstrBot
-version: v2.0.0
+version: v2.1.0
